@@ -13,7 +13,7 @@
 - ربط **Oh My Posh** بملف ثيم Gruvbox المحفوظ داخل المستودع.
 - تحميل إعدادات إكمال أوامر Chocolatey عند وجوده.
 - تثبيت البرامج الناقصة عبر **winget**.
-- استنساخ مشروع [InalTerm](https://github.com/gelenmedya/inalterm) إلى مجلد `source\inalterm` داخل مجلد المستخدم.
+- استنساخ الشيفرة المصدرية لمشروع [InalTerm](https://github.com/gelenmedya/inalterm) إلى مجلد `source\inalterm` داخل مجلد المستخدم، دون تنزيل مثبت البرنامج أو تشغيله.
 
 ## المتطلبات
 
@@ -91,13 +91,15 @@ Set-Location .\PowerShell-Config
 | Oh My Posh | `JanDeDobbeleer.OhMyPosh` |
 | eza | `eza-community.eza` |
 
-كما يستنسخ InalTerm باستخدام Git إلى:
+كما يستنسخ الشيفرة المصدرية لمشروع InalTerm باستخدام Git إلى:
 
 ```text
 %USERPROFILE%\source\inalterm
 ```
 
 إذا كان مجلد InalTerm موجودًا بالفعل، يتجاوز السكربت الاستنساخ ولا يستبدل المجلد الموجود.
+
+**تنبيه أمني بشأن InalTerm:** أبلغ Windows Defender عن مثبت InalTerm التنفيذي الذي جرى تنزيله سابقًا وصنّفه تهديدًا من فئة Trojan بدرجة خطورة Severe، ثم أزاله. لذلك لا يقوم هذا المشروع بتنزيل مثبت InalTerm أو تشغيله؛ بل يقتصر على استنساخ الشيفرة المصدرية من مستودع GitHub الرسمي. لا تستعد الملف المحظور ولا تضفه إلى استثناءات برنامج الحماية. هذا التنبيه لا يثبت وحده أن المشروع أو شيفرته المصدرية خبيثة، لكنه يعني أن سلامة ملف التثبيت التنفيذي لم تُتحقق بعد.
 
 لا يثبّت السكربت Broot بصورة مستقلة؛ إذ يوفره إصدار وحدة `modern-unix-win` المستخدمة في هذا الإعداد.
 
@@ -132,7 +134,7 @@ PowerShell-Config/
 ### وظيفة الملفات
 
 - **Install.ps1**: المثبّت الرئيسي؛ يشغّل مثبّت البرامج والوحدات ثم ينشر ملفات الإعدادات.
-- **Install-Apps.ps1**: تثبيت البرامج الخارجية واستنساخ InalTerm.
+- **Install-Apps.ps1**: تثبيت البرامج الخارجية واستنساخ الشيفرة المصدرية لمشروع InalTerm دون تشغيل مثبتاته.
 - **Install-Modules.ps1**: تثبيت وحدات PowerShell المطلوبة.
 - **Microsoft.PowerShell_profile.ps1**: ملف بدء PowerShell، ويحمّل ملفات الإعدادات من مجلد `Settings`.
 - **Settings/Modules.ps1**: تحميل الوحدات المثبتة.
