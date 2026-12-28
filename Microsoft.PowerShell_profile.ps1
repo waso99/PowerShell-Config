@@ -62,3 +62,9 @@ if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
 }
 # <<< inalterm Gruvbox PowerShell setup <<<
 
+
+# Modern Unix Tools
+if (Get-Module -ListAvailable -Name modern-unix-win) {
+    Import-Module modern-unix-win
+}
+
