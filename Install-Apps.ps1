@@ -5,19 +5,60 @@
 
 $ErrorActionPreference = "Stop"
 
-# Refresh PATH after installing applications
+# ------------------------------------------
+# Helper Functions
+# ------------------------------------------
+
+function Confirm-AppAction {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+
+        [Parameter(Mandatory = $false)]
+        [string]$Action = "update"
+    )
+
+    $Prompt = "Do you want to $Action $Name? [Y/N]"
+    $Answer = Read-Host -Prompt $Prompt
+
+    return ($Answer -match '^(Y|YES)$')
+}
+
 function Update-ProcessPath {
     $MachinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
     $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+
     $env:Path = "$MachinePath;$UserPath"
 }
 
-# Check Winget
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    throw "Winget is not available. Install or update App Installer first."
+function ConvertTo-TomlString {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Value
+    )
+
+    $Value = $Value.Replace('\', '\\')
+    $Value = $Value.Replace('"', '\"')
+
+    return '"' + $Value + '"'
 }
 
-# Applications installed through Winget
+# ------------------------------------------
+# 1. Check Winget
+# ------------------------------------------
+
+Write-Host "`n==========================================" -ForegroundColor Cyan
+Write-Host "       Applications Installation" -ForegroundColor Cyan
+Write-Host "==========================================" -ForegroundColor Cyan
+
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    throw "Winget is not available. Install or update Windows App Installer first."
+}
+
+# ------------------------------------------
+# 2. Applications
+# ------------------------------------------
+
 $Applications = @(
     @{
         Name    = "Git"
@@ -36,40 +77,50 @@ $Applications = @(
     }
 )
 
-Write-Host "`n=== Installing Applications ===" -ForegroundColor Cyan
+Write-Host "`n=== Standard Applications ===" -ForegroundColor Cyan
 
 foreach ($App in $Applications) {
 
-    Write-Host "`nChecking $($App.Name)..." -ForegroundColor Cyan
+    $Installed = Get-Command $App.Command -ErrorAction SilentlyContinue
 
-    if (Get-Command $App.Command -ErrorAction SilentlyContinue) {
-        Write-Host "$($App.Name) is already installed." -ForegroundColor Yellow
+    if ($Installed) {
+        $Action = "update"
+        Write-Host "`n$($App.Name) is already installed." -ForegroundColor Yellow
+    }
+    else {
+        $Action = "install"
+        Write-Host "`n$($App.Name) is not installed." -ForegroundColor Yellow
+    }
+
+    if (-not (Confirm-AppAction -Name $App.Name -Action $Action)) {
+        Write-Host "Skipped $($App.Name)." -ForegroundColor DarkGray
         continue
     }
 
-    Write-Host "Installing $($App.Name)..." -ForegroundColor Gray
+    Write-Host "`n$Action $($App.Name)..." -ForegroundColor Cyan
 
-    winget install --id $App.Id --exact --source winget `
-        --accept-package-agreements `
-        --accept-source-agreements `
-        --silent
+    if ($Installed) {
+        & winget upgrade --id $App.Id --exact --source winget `
+            --accept-package-agreements `
+            --accept-source-agreements
+    }
+    else {
+        & winget install --id $App.Id --exact --source winget `
+            --accept-package-agreements `
+            --accept-source-agreements
+    }
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "Failed to install $($App.Name). Winget exit code: $LASTEXITCODE"
+    $ExitCode = $LASTEXITCODE
+
+    if ($ExitCode -ne 0) {
+        Write-Warning "$($App.Name) operation failed. Exit code: $ExitCode"
+        continue
     }
 
     Update-ProcessPath
 
-    if (Get-Command $App.Command -ErrorAction SilentlyContinue) {
-        Write-Host "$($App.Name) installed successfully." -ForegroundColor Green
-    }
-    else {
-        Write-Warning "$($App.Name) was installed, but its command is not yet available. Restart PowerShell if necessary."
-    }
+    Write-Host "$($App.Name) operation completed." -ForegroundColor Green
 }
-
-# Broot is provided by the modern-unix-win PowerShell module.
-Write-Host "`nBroot is provided by modern-unix-win." -ForegroundColor Gray
 
 # Install/update InalTerm from the portable ZIP release.
 # The unsigned Setup.exe is deliberately never downloaded or executed.
@@ -78,7 +129,8 @@ Write-Host "`n=== InalTerm (portable ZIP) ===" -ForegroundColor Cyan
 $InalTermInstallDirectory = Join-Path $env:LOCALAPPDATA "Programs\InalTerm"
 $InalTermExecutable = Join-Path $InalTermInstallDirectory "inalterm.exe"
 
-$InalTermAnswer = Read-Host "Do you want to install/update InalTerm portable? [Y/N]"
+$InalTermAction = if (Test-Path $InalTermExecutable) { "update" } else { "install" }
+$InalTermAnswer = Read-Host "Do you want to $InalTermAction InalTerm portable? [Y/N]"
 
 if ($InalTermAnswer -match '^(Y|YES)$') {
 
@@ -217,4 +269,193 @@ else {
     Write-Host "Skipped InalTerm installation." -ForegroundColor Yellow
 }
 
-Write-Host "`nApplication setup completed!" -ForegroundColor Green
+# ------------------------------------------
+# 4. Antigravity CLI
+# ------------------------------------------
+
+Write-Host "`n=== Antigravity CLI ===" -ForegroundColor Cyan
+
+$AgyPath = Join-Path $env:LOCALAPPDATA "agy\bin\agy.exe"
+
+# Detect existing installation
+$AgyCommand = Get-Command agy -ErrorAction SilentlyContinue
+
+if ($AgyCommand -and $AgyCommand.Source) {
+    $AgyPath = $AgyCommand.Source
+}
+
+$AgyInstalled = Test-Path $AgyPath
+
+$AgyAction = if ($AgyInstalled) { "update" } else { "install" }
+
+if (Confirm-AppAction -Name "Antigravity CLI" -Action $AgyAction) {
+
+    try {
+        Write-Host "$AgyAction Antigravity CLI..." -ForegroundColor Cyan
+
+        # Official Google installer.
+        # Running it again also installs the current release over an existing installation.
+        $InstallScript = Invoke-RestMethod `
+            -Uri "https://antigravity.google/cli/install.ps1"
+
+        Invoke-Expression $InstallScript
+
+        Update-ProcessPath
+
+        $AgyPath = Join-Path $env:LOCALAPPDATA "agy\bin\agy.exe"
+
+        if (-not (Test-Path $AgyPath)) {
+            $AgyCommand = Get-Command agy -ErrorAction SilentlyContinue
+
+            if ($AgyCommand -and $AgyCommand.Source) {
+                $AgyPath = $AgyCommand.Source
+            }
+        }
+
+        if (-not (Test-Path $AgyPath)) {
+            throw "Antigravity CLI installation could not be verified."
+        }
+
+        Write-Host "Antigravity CLI is ready." -ForegroundColor Green
+        Write-Host "Path: $AgyPath" -ForegroundColor Gray
+    }
+    catch {
+        Write-Warning "Antigravity CLI operation failed: $_"
+    }
+
+}
+else {
+    Write-Host "Skipped Antigravity CLI." -ForegroundColor DarkGray
+}
+
+# ------------------------------------------
+# 5. Update InalTerm settings.toml
+# ------------------------------------------
+
+Write-Host "`n=== InalTerm Settings ===" -ForegroundColor Cyan
+
+# Update settings only if Antigravity CLI exists.
+if (Test-Path $AgyPath) {
+
+    if (Confirm-AppAction -Name "InalTerm Antigravity shell settings" -Action "update") {
+
+        try {
+            $InalTermConfigDirectory = Join-Path $env:APPDATA "inalterm"
+            $SettingsFile = Join-Path $InalTermConfigDirectory "settings.toml"
+
+            New-Item -ItemType Directory -Path $InalTermConfigDirectory -Force |
+                Out-Null
+
+            # Read existing settings
+            if (Test-Path $SettingsFile) {
+                $ExistingLines = @(
+                    Get-Content -Path $SettingsFile
+                )
+            }
+            else {
+                $ExistingLines = @()
+            }
+
+            $UpdatedLines = [System.Collections.Generic.List[string]]::new()
+
+            $Index = 0
+
+            while ($Index -lt $ExistingLines.Count) {
+
+                $Line = $ExistingLines[$Index]
+
+                if ($Line -match '^\s*\[\[shells\]\]\s*(#.*)?$') {
+
+                    $ShellBlock = [System.Collections.Generic.List[string]]::new()
+
+                    $ShellBlock.Add($Line)
+                    $Index++
+
+                    while (
+                        $Index -lt $ExistingLines.Count -and
+                        $ExistingLines[$Index] -notmatch '^\s*\['
+                    ) {
+                        $ShellBlock.Add($ExistingLines[$Index])
+                        $Index++
+                    }
+
+                    $IsAntigravity = $ShellBlock |
+                        Where-Object {
+                            $_ -match '^\s*name\s*=\s*["'']Antigravity CLI["'']\s*(#.*)?$'
+                        }
+
+                    # Preserve all other shells
+                    if (-not $IsAntigravity) {
+                        foreach ($ShellLine in $ShellBlock) {
+                            $UpdatedLines.Add($ShellLine)
+                        }
+                    }
+
+                    continue
+                }
+
+                $UpdatedLines.Add($Line)
+                $Index++
+            }
+
+            # Add the updated Antigravity shell
+            $AgyTomlPath = ConvertTo-TomlString $AgyPath
+            $HomeTomlPath = ConvertTo-TomlString $HOME
+
+            if (
+                $UpdatedLines.Count -gt 0 -and
+                $UpdatedLines[$UpdatedLines.Count - 1].Trim() -ne ""
+            ) {
+                $UpdatedLines.Add("")
+            }
+
+            $UpdatedLines.Add("[[shells]]")
+            $UpdatedLines.Add('name = "Antigravity CLI"')
+            $UpdatedLines.Add("program = $AgyTomlPath")
+            $UpdatedLines.Add("args = []")
+            $UpdatedLines.Add("cwd = $HomeTomlPath")
+            $UpdatedLines.Add('icon = "shell"')
+
+            # Write UTF-8 without BOM
+            $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+
+            [System.IO.File]::WriteAllText(
+                $SettingsFile,
+                (($UpdatedLines -join [Environment]::NewLine) + [Environment]::NewLine),
+                $Utf8NoBom
+            )
+
+            Write-Host "InalTerm settings updated successfully." -ForegroundColor Green
+            Write-Host "Settings: $SettingsFile" -ForegroundColor Gray
+        }
+        catch {
+            Write-Warning "Could not update InalTerm settings: $_"
+        }
+
+    }
+    else {
+        Write-Host "Skipped InalTerm settings update." -ForegroundColor DarkGray
+    }
+
+}
+else {
+    Write-Host "Antigravity CLI is not installed. Settings were not changed." -ForegroundColor Yellow
+}
+
+# ------------------------------------------
+# 6. Broot Information
+# ------------------------------------------
+
+Write-Host "`n=== Broot ===" -ForegroundColor Cyan
+Write-Host "Broot is provided by the modern-unix-win PowerShell module." -ForegroundColor Gray
+Write-Host "No separate installation is required." -ForegroundColor Gray
+
+# ------------------------------------------
+# 7. Summary
+# ------------------------------------------
+
+Write-Host "`n==========================================" -ForegroundColor Green
+Write-Host " Applications Setup Finished!" -ForegroundColor Green
+Write-Host "==========================================" -ForegroundColor Green
+
+Write-Host "`nRestart PowerShell if newly installed commands are not available." -ForegroundColor Yellow
