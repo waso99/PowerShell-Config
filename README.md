@@ -134,7 +134,7 @@ PowerShell-Config/
 ### وظيفة الملفات
 
 - **Install.ps1**: المثبّت الرئيسي؛ يشغّل مثبّت البرامج والوحدات ثم ينشر ملفات الإعدادات.
-- **Install-Apps.ps1**: تثبيت البرامج الخارجية واستنساخ الشيفرة المصدرية لمشروع InalTerm دون تشغيل مثبتاته.
+- **Install-Apps.ps1**: تثبيت البرامج الخارجية وتنزيل نسخة InalTerm المحمولة بعد التحقق من SHA-256.
 - **Install-Modules.ps1**: تثبيت وحدات PowerShell المطلوبة.
 - **Microsoft.PowerShell_profile.ps1**: ملف بدء PowerShell، ويحمّل ملفات الإعدادات من مجلد `Settings`.
 - **Settings/Modules.ps1**: تحميل الوحدات المثبتة.
