@@ -72,13 +72,15 @@ foreach ($App in $Applications) {
 # Broot is provided by the modern-unix-win PowerShell module.
 Write-Host "`nBroot is provided by modern-unix-win." -ForegroundColor Gray
 
-# Clone InalTerm
-Write-Host "`n=== InalTerm ===" -ForegroundColor Cyan
+# Clone InalTerm source code only.
+# This script deliberately does NOT download or execute InalTerm release binaries.
+Write-Host "`n=== InalTerm (source code only) ===" -ForegroundColor Cyan
+Write-Warning "InalTerm's Windows installer was blocked by Microsoft Defender as a severe Trojan threat. Do not restore, exclude, or run that installer unless its safety has been independently verified."
 
 $InalTermDirectory = Join-Path $HOME "source\inalterm"
 
 if (Test-Path $InalTermDirectory) {
-    Write-Host "InalTerm directory already exists: $InalTermDirectory" -ForegroundColor Yellow
+    Write-Host "InalTerm source directory already exists: $InalTermDirectory" -ForegroundColor Yellow
 }
 else {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -94,7 +96,7 @@ else {
         throw "Failed to clone InalTerm."
     }
 
-    Write-Host "InalTerm cloned successfully." -ForegroundColor Green
+    Write-Host "InalTerm source code cloned successfully. No executable was installed or run." -ForegroundColor Green
     Write-Host "Location: $InalTermDirectory" -ForegroundColor Gray
 }
 
