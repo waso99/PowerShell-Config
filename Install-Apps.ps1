@@ -368,6 +368,14 @@ if (Test-Path $AgyPath) {
 
             $UpdatedLines = [System.Collections.Generic.List[string]]::new()
 
+            # Set InalTerm's terminal font to the Nerd Font used by Oh My Posh.
+            # Remove only an existing top-level font_family setting; preserve all other settings.
+            $ExistingLines = @(
+                $ExistingLines | Where-Object {
+                    $_ -notmatch '^\s*font_family\s*='
+                }
+            )
+
             $Index = 0
 
             while ($Index -lt $ExistingLines.Count) {
@@ -406,6 +414,29 @@ if (Test-Path $AgyPath) {
 
                 $UpdatedLines.Add($Line)
                 $Index++
+            }
+
+            # Make the requested Nerd Font the default terminal font.
+            $UpdatedLines.Insert(0, 'font_family = "MesloLGL Nerd Font Mono"')
+
+            # Check whether the requested font family is installed for this user or system.
+            $FontInstalled = $false
+            try {
+                Add-Type -AssemblyName System.Drawing
+                $FontInstalled = [System.Drawing.FontFamily]::Families |
+                    Where-Object { $_.Name -eq "MesloLGL Nerd Font Mono" } |
+                    Select-Object -First 1
+            }
+            catch {
+                Write-Warning "Could not verify installed fonts: $($_.Exception.Message)"
+            }
+
+            if ($FontInstalled) {
+                Write-Host "MesloLGL Nerd Font Mono is installed." -ForegroundColor Green
+            }
+            else {
+                Write-Warning "MesloLGL Nerd Font Mono is not detected. InalTerm will use a fallback until this font is installed."
+                Write-Host "Install the MesloLGL Nerd Font Mono TTF files, then restart InalTerm." -ForegroundColor Yellow
             }
 
             # Add the updated Antigravity shell
