@@ -18,7 +18,7 @@ function Confirm-AppAction {
         [string]$Action = "update"
     )
 
-    $Prompt = "Do you want to $Action $Name? [Y/N]"
+    $Prompt = "Do you want to $Action $($Name)? [Y/N]"
     $Answer = Read-Host -Prompt $Prompt
 
     return ($Answer -match '^(Y|YES)$')
@@ -100,17 +100,27 @@ foreach ($App in $Applications) {
     Write-Host "`n$Action $($App.Name)..." -ForegroundColor Cyan
 
     if ($Installed) {
-        & winget upgrade --id $App.Id --exact --source winget `
+        $WingetOutput = & winget upgrade --id $App.Id --exact --source winget `
             --accept-package-agreements `
-            --accept-source-agreements
+            --accept-source-agreements 2>&1 | Out-String
     }
     else {
-        & winget install --id $App.Id --exact --source winget `
+        $WingetOutput = & winget install --id $App.Id --exact --source winget `
             --accept-package-agreements `
-            --accept-source-agreements
+            --accept-source-agreements 2>&1 | Out-String
     }
 
     $ExitCode = $LASTEXITCODE
+    if ($WingetOutput) {
+        Write-Host $WingetOutput.TrimEnd()
+    }
+
+    # Winget returns a non-zero code when no upgrade is available.
+    # Treat its explicit "No available upgrade found" response as a successful check.
+    if ($Installed -and $WingetOutput -match 'No available upgrade found|No newer package versions are available') {
+        Write-Host "$($App.Name) is already up to date." -ForegroundColor Green
+        continue
+    }
 
     if ($ExitCode -ne 0) {
         Write-Warning "$($App.Name) operation failed. Exit code: $ExitCode"
